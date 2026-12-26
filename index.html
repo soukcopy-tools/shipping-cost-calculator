@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حاسبة تكلفة الشحن بالوزن والمناطق | Shipping Cost Calculator</title>
+<meta name="description" content="حاسبة تكلفة شحن مجانية بالوزن والمناطق مع أسعار قابلة للتعديل ورسوم تحصيل عند الاستلام. Free shipping cost calculator by weight and zone with editable rates and COD fees.">
+<meta name="keywords" content="تكلفة الشحن, حاسبة شحن, أسعار الشحن, شحن محافظات, الدفع عند الاستلام, shipping cost calculator, delivery cost calculator">
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,Tahoma,Arial,sans-serif;margin:0;background:#f4f6f8;color:#17202a;line-height:1.7}
+main{max-width:860px;margin:0 auto;padding:24px 16px 48px}h1{font-size:1.6rem;margin:.2em 0}.sub,.note{color:#556}.note{font-size:.92rem}
+.card{background:#fff;border:1px solid #dde3e8;border-radius:14px;padding:20px;margin-top:16px}
+label{display:block;font-weight:600;margin-top:12px}input,select{width:100%;padding:9px;border:1px solid #c9d2da;border-radius:8px;font:inherit;margin-top:4px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:600px){.row{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #dde3e8;padding:8px;text-align:right}td input{margin:0;padding:6px}
+.res{background:#f0f7f2;border:1px dashed #2e7d4f;border-radius:8px;padding:14px;margin-top:16px}.res .big{font-size:1.25rem;font-weight:800}
+</style>
+</head>
+<body>
+<main>
+<h1>حاسبة تكلفة الشحن</h1>
+<p class="sub">احسب تكلفة شحن الطلب حسب الوزن والمنطقة. الأسعار اللي تحت أمثلة قابلة للتعديل — حط أسعار شركة الشحن اللي بتتعامل معاها.</p>
+<div class="card">
+<div class="row">
+<div><label for="zone">منطقة التوصيل</label><select id="zone"></select></div>
+<div><label for="weight">وزن الطلب (كجم)</label><input id="weight" type="number" min="0" step="any" value="1.5"></div>
+</div>
+<div class="row">
+<div><label for="included">الوزن المشمول في السعر الأساسي (كجم)</label><input id="included" type="number" min="0" step="any" value="1"></div>
+<div><label for="packaging">تكلفة التغليف (جنيه)</label><input id="packaging" type="number" min="0" step="any" value="0"></div>
+</div>
+<div class="row">
+<div><label for="codAmount">مبلغ التحصيل عند الاستلام (جنيه، اختياري)</label><input id="codAmount" type="number" min="0" step="any" value="0"></div>
+<div><label for="codPct">رسوم التحصيل % من المبلغ (قابلة للتعديل)</label><input id="codPct" type="number" min="0" step="any" value="1"></div>
+</div>
+<div class="res" id="res"></div>
+</div>
+<div class="card">
+<h2 style="margin-top:0;font-size:1.1rem">أسعار المناطق (قابلة للتعديل)</h2>
+<table>
+<thead><tr><th>المنطقة</th><th>السعر الأساسي (جنيه)</th><th>كل كجم إضافي (جنيه)</th></tr></thead>
+<tbody id="zones"></tbody>
+</table>
+<p class="note">الوزن الإضافي بيتحسب وبيتقرب لأقرب نص كجم لفوق. الأسعار الافتراضية أمثلة للتوضيح فقط ومش أسعار رسمية لأي شركة شحن — عدّلها حسب تعاقدك. الحساب لا يشمل رسوم المرتجعات أو المناطق النائية الإضافية إلا لو ضفتها في سعر المنطقة.</p>
+</div>
+</main>
+<script>
+"use strict";
+var ZONES=[
+  {id:"cairo",name:"القاهرة والجيزة",base:60,perKg:10},
+  {id:"delta",name:"الإسكندرية والدلتا",base:75,perKg:12},
+  {id:"upper",name:"الصعيد",base:95,perKg:15},
+  {id:"remote",name:"مناطق بعيدة / حدودية",base:130,perKg:20}
+];
+function calcShipping(weight,includedKg,base,perKg,packaging,codAmount,codPct){
+  var extraWeight=Math.max(0,weight-includedKg);
+  var billedExtra=Math.ceil(extraWeight*2)/2; // round up to nearest 0.5 kg
+  var weightFee=billedExtra*perKg;
+  var codFee=codAmount*(codPct/100);
+  var total=base+weightFee+packaging+codFee;
+  return {extraWeight:extraWeight,billedExtra:billedExtra,weightFee:weightFee,
+          codFee:codFee,total:total};
+}
+function fmt(n){return n.toLocaleString("ar-EG",{minimumFractionDigits:2,maximumFractionDigits:2})+" جنيه";}
+function num(id){var v=parseFloat(document.getElementById(id).value);return isNaN(v)?0:v;}
+function build(){
+  var sel=document.getElementById("zone"),tbody=document.getElementById("zones");
+  ZONES.forEach(function(z){
+    var opt=document.createElement("option");opt.value=z.id;opt.textContent=z.name;sel.appendChild(opt);
+    var tr=document.createElement("tr");
+    tr.innerHTML="<td>"+z.name+"</td>"+
+      '<td><input type="number" min="0" step="any" id="'+z.id+'-base" value="'+z.base+'"></td>'+
+      '<td><input type="number" min="0" step="any" id="'+z.id+'-perkg" value="'+z.perKg+'"></td>';
+    tbody.appendChild(tr);
+  });
+}
+function update(){
+  var zoneId=document.getElementById("zone").value;
+  var r=calcShipping(num("weight"),num("included"),num(zoneId+"-base"),num(zoneId+"-perkg"),
+                     num("packaging"),num("codAmount"),num("codPct"));
+  document.getElementById("res").innerHTML=
+    "السعر الأساسي: "+fmt(num(zoneId+"-base"))+"<br>"+
+    "وزن إضافي محتسب: "+r.billedExtra.toLocaleString("ar-EG")+" كجم = "+fmt(r.weightFee)+"<br>"+
+    (num("packaging")>0?("التغليف: "+fmt(num("packaging"))+"<br>"):"")+
+    (r.codFee>0?("رسوم التحصيل عند الاستلام: "+fmt(r.codFee)+"<br>"):"")+
+    '<span class="big">إجمالي تكلفة الشحن: '+fmt(r.total)+"</span>";
+}
+build();
+document.querySelectorAll("input,select").forEach(function(el){
+  el.addEventListener("input",update);el.addEventListener("change",update);
+});
+update();
+</script>
+</body>
+</html>
